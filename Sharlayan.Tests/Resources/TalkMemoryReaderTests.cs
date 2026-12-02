@@ -25,6 +25,24 @@ namespace Sharlayan.Tests.Resources {
         }
 
         [Fact]
+        public void ReadsLastTalkWithJapaneseRubyFuriganaPayload() {
+            SyntheticMemory memory = new SyntheticMemory();
+            byte[] rubyDialogue = SeStringDecoderTests.BuildJapaneseRubyDialogue(
+                "ここは「",
+                "八分儀広場",
+                "はちぶんぎひろば",
+                "」。");
+            memory.AddUtf8String(0x1000, 0x1020, "グラスレール");
+            memory.AddRawUtf8String(0x2000, 0x4000, rubyDialogue, rubyDialogue.Length);
+
+            TalkResult result = TalkMemoryReader.Read(memory.Peek, new IntPtr(0x1000), new IntPtr(0x2000), new TalkMemoryLayout(0, 0x10));
+
+            Assert.True(result.IsAvailable);
+            Assert.Equal("グラスレール", result.Name);
+            Assert.Equal("ここは「八分儀広場」。", result.Text);
+        }
+
+        [Fact]
         public void RejectsInvalidUtf8AndOversizedLength() {
             SyntheticMemory invalid = new SyntheticMemory();
             invalid.AddRawUtf8String(0x1000, 0x3000, new byte[] { 0xC3, 0x28 }, 2);

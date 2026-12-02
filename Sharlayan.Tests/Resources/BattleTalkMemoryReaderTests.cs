@@ -34,6 +34,26 @@ namespace Sharlayan.Tests.Resources {
         }
 
         [Fact]
+        public void ReadsBattleTalkWithJapaneseRubyFuriganaPayload() {
+            SyntheticBattleTalkMemory visible = SyntheticBattleTalkMemory.Create();
+            byte[] rubyDialogue = SeStringDecoderTests.BuildJapaneseRubyDialogue(
+                "「",
+                "八分儀広場",
+                "はちぶんぎひろば",
+                "」を守れ！");
+            visible.WriteCStringBytes(visible.NameString, Encoding.UTF8.GetBytes("グラスレール"));
+            visible.WriteCStringBytes(visible.TextString, rubyDialogue);
+
+            BattleTalkMemoryObservation result =
+                BattleTalkMemoryReader.Read(visible.Peek, visible.UiModulePointerAddress, visible.Layout);
+
+            Assert.True(result.IsAvailable);
+            Assert.True(result.IsVisible);
+            Assert.Equal("グラスレール", result.Name);
+            Assert.Equal("「八分儀広場」を守れ！", result.Text);
+        }
+
+        [Fact]
         public void RejectsVisibilityDisagreementInvalidUtf8AndOversizedArray() {
             SyntheticBattleTalkMemory disagreement = SyntheticBattleTalkMemory.Create();
             disagreement.WriteInt32(disagreement.NumberValues, 0);

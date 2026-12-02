@@ -27,7 +27,6 @@ namespace Sharlayan.Resources {
         private const int MaximumArraySize = 4096;
         private const int MaximumStringBytes = 65536;
         private const int StringChunkSize = 256;
-        private static readonly Encoding StrictUtf8 = new UTF8Encoding(false, true);
 
         internal static BattleTalkMemoryObservation Read(
             MemoryPeek peek,
@@ -78,16 +77,16 @@ namespace Sharlayan.Resources {
                     continue;
                 }
 
-                try {
-                    return new BattleTalkMemoryObservation(
-                        true,
-                        true,
-                        StrictUtf8.GetString(name),
-                        StrictUtf8.GetString(text));
-                }
-                catch (DecoderFallbackException) {
+                if (!SeStringDecoder.TryDecode(name, out string decodedName)
+                    || !SeStringDecoder.TryDecode(text, out string decodedText)) {
                     return BattleTalkMemoryObservation.Unavailable;
                 }
+
+                return new BattleTalkMemoryObservation(
+                    true,
+                    true,
+                    decodedName,
+                    decodedText);
             }
 
             return BattleTalkMemoryObservation.Unavailable;
@@ -282,14 +281,12 @@ namespace Sharlayan.Resources {
 
         private static bool TryFinishUtf8(List<byte> bytes, out byte[] value) {
             value = bytes.ToArray();
-            try {
-                StrictUtf8.GetString(value);
+            if (SeStringDecoder.TryDecode(value, out _)) {
                 return true;
             }
-            catch (DecoderFallbackException) {
-                value = null;
-                return false;
-            }
+
+            value = null;
+            return false;
         }
 
         private static bool IsExpectedAddon(

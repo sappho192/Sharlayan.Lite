@@ -10,7 +10,6 @@ namespace Sharlayan.Resources {
     internal static class BattleTalkContractProbe {
         private const int MaximumArraySize = 4096;
         private const int MaximumStringBytes = 65536;
-        private static readonly Encoding StrictUtf8 = new UTF8Encoding(false, true);
 
         internal static BattleTalkProbeObservation Read(
             MemoryPeek peek,
@@ -327,19 +326,17 @@ namespace Sharlayan.Resources {
             int count,
             out BattleTalkProbeString value) {
             value = BattleTalkProbeString.Empty;
-            try {
-                StrictUtf8.GetString(bytes, 0, count);
-                string hash;
-                using (SHA256 sha256 = SHA256.Create()) {
-                    hash = ToLowerHex(sha256.ComputeHash(bytes, 0, count)).Substring(0, 16);
-                }
-
-                value = new BattleTalkProbeString(pointer, count, hash);
-                return true;
-            }
-            catch (DecoderFallbackException) {
+            if (!SeStringDecoder.TryDecode(bytes, 0, count, out _)) {
                 return false;
             }
+
+            string hash;
+            using (SHA256 sha256 = SHA256.Create()) {
+                hash = ToLowerHex(sha256.ComputeHash(bytes, 0, count)).Substring(0, 16);
+            }
+
+            value = new BattleTalkProbeString(pointer, count, hash);
+            return true;
         }
 
         private static bool IsAddonNamed(

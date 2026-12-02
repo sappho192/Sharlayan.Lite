@@ -23,6 +23,26 @@ namespace Sharlayan.Tests.Resources {
         }
 
         [Fact]
+        public void ReadsJapaneseCurrentTalkWithRubyFuriganaPayload() {
+            SyntheticTalkMemory memory = SyntheticTalkMemory.Create();
+            byte[] rubyDialogue = SeStringDecoderTests.BuildJapaneseRubyDialogue(
+                "ここは「",
+                "八分儀広場",
+                "はちぶんぎひろば",
+                "」。");
+            memory.WriteTerminatedBytes(memory.NameString, Encoding.UTF8.GetBytes("グラスレール"));
+            memory.WriteTerminatedBytes(memory.TextString, rubyDialogue);
+
+            TalkResult result = CurrentTalkMemoryReader.Read(memory.Peek, memory.UiModulePointerAddress, memory.Layout);
+
+            Assert.True(result.IsAvailable);
+            Assert.True(result.IsVisible);
+            Assert.Equal(TalkSource.Current, result.Source);
+            Assert.Equal("グラスレール", result.Name);
+            Assert.Equal("ここは「八分儀広場」。", result.Text);
+        }
+
+        [Fact]
         public void RejectsHiddenUnreadyOrWrongAtkValueType() {
             SyntheticTalkMemory hidden = SyntheticTalkMemory.Create();
             hidden.WriteUInt32(hidden.Addon + hidden.Layout.VisibilityStateOffset, 0);

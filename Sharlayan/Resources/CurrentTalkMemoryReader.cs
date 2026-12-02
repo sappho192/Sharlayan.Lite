@@ -8,7 +8,6 @@ namespace Sharlayan.Resources {
     internal static class CurrentTalkMemoryReader {
         private const int MaximumAtkValueCount = 4096;
         private const int StringChunkSize = 256;
-        private static readonly Encoding StrictUtf8 = new UTF8Encoding(false, true);
 
         internal static TalkResult Read(
             MemoryPeek peek,
@@ -33,17 +32,17 @@ namespace Sharlayan.Resources {
                     continue;
                 }
 
-                try {
-                    return new TalkResult(
-                        true,
-                        StrictUtf8.GetString(nameBytes, 0, nameBytes.Length),
-                        StrictUtf8.GetString(textBytes, 0, textBytes.Length),
-                        TalkSource.Current,
-                        true);
-                }
-                catch (DecoderFallbackException) {
+                if (!SeStringDecoder.TryDecode(nameBytes, out string name)
+                    || !SeStringDecoder.TryDecode(textBytes, out string text)) {
                     return TalkResult.Unavailable;
                 }
+
+                return new TalkResult(
+                    true,
+                    name,
+                    text,
+                    TalkSource.Current,
+                    true);
             }
 
             return TalkResult.Unavailable;

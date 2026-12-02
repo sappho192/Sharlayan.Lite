@@ -24,9 +24,9 @@ Their package version numbers are independent and do not identify equivalent rel
 
 # How do I use it and what comes back?
 
-- .NET CLI: `dotnet add package Sharlayan.Lite --version 9.2.1`
-- Nuget Package Manager: `Install-Package Sharlayan.Lite -Version 9.2.1`
-- PackageReference: `<PackageReference Include="Sharlayan.Lite" Version="9.2.1" />`
+- .NET CLI: `dotnet add package Sharlayan.Lite --version 9.2.2`
+- Nuget Package Manager: `Install-Package Sharlayan.Lite -Version 9.2.2`
+- PackageReference: `<PackageReference Include="Sharlayan.Lite" Version="9.2.2" />`
 
 That's the basic of it. For actual instantiation it works as follows:
 

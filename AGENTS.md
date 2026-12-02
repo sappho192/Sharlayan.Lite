@@ -13,10 +13,10 @@ This file applies to the whole Sharlayan.Lite repository.
 
 ## Supported package baseline
 
-- Current source package version: `9.2.1`.
-- Latest published package version: `9.2.0`.
+- Current source package version: `9.2.2`.
+- Latest published package version: `9.2.1`.
 - Target frameworks: `net462;net48;net6.0;net7.0;net8.0;net10.0`.
-- File version: `9.2.1.0`.
+- File version: `9.2.2.0`.
 - Assembly version remains `8.0.0.0` for binary compatibility.
 - Current embedded Hermes revision:
   `sha256:419248bf2ef93aa64e72723ea9e97d5503163178dab63e90a8155b359ebcf96d`.
