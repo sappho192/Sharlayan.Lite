@@ -11,43 +11,45 @@ This file applies to the whole Sharlayan.Lite repository.
   upstream and show or dispatch the wrong workflow.
 - Keep commits scoped and stage explicit paths. Preserve unrelated user changes and untracked files.
 
-## Supported package baseline
+## Package contract
 
-- Current source package version: `9.2.2`.
-- Latest published package version: `9.2.1`.
-- Target frameworks: `net462;net48;net6.0;net7.0;net8.0;net10.0`.
-- File version: `9.2.2.0`.
-- Assembly version remains `8.0.0.0` for binary compatibility.
-- Current embedded Hermes revision:
-  `sha256:419248bf2ef93aa64e72723ea9e97d5503163178dab63e90a8155b359ebcf96d`.
+- Inspect `Sharlayan/Sharlayan.csproj` for the current `<Version>`, `<FileVersion>`, and target
+  frameworks (`net462;net48;net6.0;net7.0;net8.0;net10.0`) rather than relying on hardcoded
+  version numbers in documentation.
+- `AssemblyVersion` remains `8.0.0.0` for binary compatibility.
+- Packages include an embedded `README.md` and `.snupkg` symbols.
+- Inspect `Sharlayan/Resources/HermesV2/embedded.json` (and compute its SHA-256) for the current
+  embedded Hermes v2 fallback revision. Embedded bytes must match an immutable Hermes v2 production
+  manifest byte-for-byte (UTF-8 without BOM, LF-only); never embed a candidate.
 
 ## Hermes v2 invariants
 
-- Resource priority is remote → valid cache → embedded.
+- Resource priority is remote → valid cache → embedded. Remote failure must fall back cleanly to
+  cache/embedded rather than fail handler construction.
 - Validate schema, compatibility, revision hash, publication status, and every required layout
   before applying a manifest.
-- CHATLOG, LastTalk, and currentTalk must come from the same manifest revision and be applied
-  atomically. Never mix remote signatures with embedded structures.
+- `chatLog`, `talk` (`LastTalk`), `currentTalk`, and `battleTalk` (when present in the manifest)
+  must come from the same manifest revision and be applied atomically. Never mix remote signatures
+  with embedded structures.
 - Freeze the selected revision for a handler lifetime. Do not hot-swap part of a running handler.
-- Embedded production bytes must match a Hermes immutable object exactly. Preserve
-  LF/no-BOM rules and never embed a candidate.
-- Remote and cache manifests may be `generated` or `live-verified`. A generated manifest is accepted
-  only when its compatibility floor includes Sharlayan.Lite 9.2.1 or newer and it contains no live
-  verification metadata.
-- Remote failure must fall back to cache/embedded rather than fail handler construction.
+- Remote and cache manifests may be `generated` or `live-verified`. A `generated` manifest is
+  accepted only when its compatibility floor is Sharlayan.Lite `9.2.1` or newer and it contains no
+  live-verification metadata.
 
-## Talk semantics
+## Dialogue semantics
 
-- LastTalk is the last committed standard Talk value, not the currently visible addon.
-- LastTalk UTF-8 length is `BufUsed - 1`; `StringLength(+0x18)` may be zero for valid live values.
-- Validate pointer, bounded size, null terminator, strict UTF-8, and a stable before/after snapshot.
-- CurrentTalk comes from the visible, ready `Talk` addon.
-- The observed contract is text at `AtkValues[0]`, speaker at `AtkValues[1]`, and
-  `ManagedString(0x28)` values.
-- `GetTalk()` is current-first and only falls back to LastTalk when current is absent or temporarily
-  unavailable.
-- Shared logs should omit actual names/text by default. Use `--print-talk` only with explicit
-  permission in a local diagnostic session.
+- `LastTalk` is the last committed standard Talk value, not proof that the Talk addon is currently
+  visible.
+- `LastTalk` UTF-8 length is `BufUsed - 1`; `StringLength(+0x18)` may be zero for valid live values.
+  Validate pointer, bounded size, null terminator, strict UTF-8, and a stable before/after snapshot.
+- `CurrentTalk` comes from the visible, ready `Talk` addon (`AtkValues[0]` text, `AtkValues[1]`
+  speaker, `ManagedString(0x28)` values).
+- `GetTalk()` is current-first and falls back to `LastTalk` only when `CurrentTalk` is absent or
+  temporarily unavailable.
+- `BattleTalk` comes from the visible, ready `_BattleTalk` addon verified via stable multi-read
+  snapshots.
+- Shared logs must omit actual speaker names and dialogue text by default. Use `--print-talk` only
+  with explicit permission in a local diagnostic session.
 
 ## Build and validation
 
@@ -65,58 +67,23 @@ dotnet pack Sharlayan/Sharlayan.csproj --configuration Release --no-build --no-r
 ```
 
 Live smoke is manual because it requires an interactive game session and a GPU-capable Windows
-instance. Build and unit tests are not substitutes for live attach, current Talk, CHATLOG polling,
-or wrap evidence.
+instance. Build and unit tests are not substitutes for live attach, Talk/BattleTalk reading,
+CHATLOG polling, or cursor-wrap evidence. Never carry a version-scoped live-smoke waiver from a
+prior release into a new release.
 
-The 9.1.2 release used an explicit one-time waiver for incomplete extended evidence so acquaintances
-could test it. The approximately 420-second run was not a 10-minute PASS, and 1,000-entry/wrap,
-explicit channel fixtures, elevated attach, and upstream comparison remained incomplete. Do not
-carry this waiver into another release.
+## NuGet release and privacy
 
-The 9.1.4 release used a separate, version-scoped user decision after 420.1 seconds, 2,723 entries,
-and 3 observed cursor wraps passed without `Invalid chat entry size`, `OnException`, or stderr.
-This exceeded the prior failure point and the 1,000-entry/wrap threshold, but it was not a 10-minute
-PASS. Explicit user-action channel fixtures, elevated attach, and upstream comparison also remain
-incomplete. Do not carry the 9.1.4 decision into another release.
-
-## NuGet release
-
-- Workflow: `.github/workflows/release.yml`.
-- First run with `publish=false`; inspect build, tests, package verification, and artifact.
-- Then run the same version with `publish=true`.
-- Protected environment: `production`.
-- Authentication uses GitHub OIDC and `NuGet/login`; do not restore a stored long-lived API key.
-- Only the publish job gets `id-token: write` and environment approval.
-- Never use `--skip-duplicate` to hide a stable-version collision. NuGet versions are immutable;
-  confirm the version is absent before publishing.
-- After push, wait for flat-container and registration indexing, then restore the exact version with
-  a fresh cache and build a consumer project.
-- Package 9.1.2 was published by Actions run
-  `https://github.com/sappho192/Sharlayan.Lite/actions/runs/30161079520`.
-- Package 9.1.3 was accepted and indexed by NuGet from Actions run
-  `https://github.com/sappho192/Sharlayan.Lite/actions/runs/30165039063`, but that run concluded as
-  failed after publication. `dotnet nuget push` automatically pushed the sibling `.snupkg` with the
-  `.nupkg`, and the workflow then pushed the same `.snupkg` explicitly and received HTTP 409. Never
-  rerun 9.1.3 or use `--skip-duplicate`: it is already immutable and public.
-- Package 9.1.4 was published successfully by Actions run
-  `https://github.com/sappho192/Sharlayan.Lite/actions/runs/30166550163`. Its `.nupkg` push uses
-  `--no-symbols`, and the verified `.snupkg` is submitted separately exactly once.
-- Packages from 9.1.3 onward include an embedded README.
-- Do not copy Environment input identifiers, reviewer identities, local user paths, process IDs,
-  player names, user-generated chat, NPC names, or raw NPC dialogue into public documentation.
-  Exact Talk strings may be viewed transiently in a local agent diagnostic session, but retain only
-  match status, source, visibility, and lengths in committed artifacts. Inspect current configuration
-  without exposing values:
-
-```powershell
-rg -n 'environment:|id-token:|secrets\.' .github/workflows/release.yml
-gh secret list --repo sappho192/Sharlayan.Lite --env production
-gh api repos/sappho192/Sharlayan.Lite/environments/production
-gh api repos/sappho192/Sharlayan.Lite/environments/production/deployment-branch-policies
-```
-
-Read `docs/2026-07-25/2026-07-25-hermes-v2-and-nuget-release.md` before the next release.
-For the 9.1.3 package-contract fix, also read
-`docs/2026-07-26/2026-07-26-sharlayan-9.1.3-release-preparation.md`.
-For the 9.1.4 CHATLOG reset fix and release evidence, read
-`docs/2026-07-26/2026-07-26-sharlayan-9.1.4-chatlog-reset-release.md`.
+- Workflow: `.github/workflows/release.yml` on branch `min-chat`.
+- First dispatch with `publish=false`; inspect build, tests, package verification, and artifact.
+- Then dispatch the same version with `publish=true` (protected `production` environment, GitHub
+  OIDC via `NuGet/login`; do not introduce a long-lived stored API key, and grant `id-token: write`
+  only to the publish job).
+- NuGet versions are immutable: confirm the target version does not exist on NuGet before
+  publishing, never rerun an already-published version, and never use `--skip-duplicate`. Push
+  `.nupkg` with `--no-symbols` and submit the verified `.snupkg` separately once.
+- After publication, wait for NuGet flat-container and registration indexing, then verify restore
+  and build from a clean consumer NuGet cache.
+- Do not copy environment identifiers, reviewer identities, local user paths, process IDs, player
+  names, user-generated chat, NPC names, or raw NPC dialogue into public documentation. Retain only
+  match status, source, visibility, and lengths in committed artifacts, and never print secret
+  values when inspecting GitHub configuration metadata.
